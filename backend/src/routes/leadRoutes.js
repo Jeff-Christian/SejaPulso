@@ -34,14 +34,20 @@ import {
   requireAdmin,
 } from "../middlewares/authMiddleware.js";
 
+import {
+  getMySummary,
+  submitCommissionInvoice,
+} from "../controllers/salesSummaryController.js";
+
 const router = Router();
 
+// Middleware de autenticação aplicado a todas as rotas de /leads
 router.use(authenticateToken);
 
 // Limite por consultor (não por IP), já que a rota exige login
 const consultLimiter = rateLimit({
   windowMs: 60 * 1000,
-  limit: 15, // em versões antigas do pacote, o nome é "max"
+  limit: 15,
   keyGenerator: (req) => req.user.id,
   standardHeaders: true,
   legacyHeaders: false,
@@ -59,7 +65,6 @@ const poolLimiter = rateLimit({
   message: { error: "Muitas requisições. Aguarde um instante." },
 });
 
-// Limite por consultor (não por IP), pesquisando o pitch da IA, que consome créditos
 const pitchLimiter = rateLimit({
   windowMs: 60 * 1000,
   limit: 5,
@@ -73,6 +78,10 @@ const pitchLimiter = rateLimit({
 router.get("/onboarding", getOnboarding);
 router.post("/onboarding/seen", markOnboardingSeen);
 router.post("/onboarding/dismiss", dismissOnboarding);
+
+// Rotas de resumo de vendas e comissões
+router.get("/my-summary", getMySummary);
+router.post("/commissions/:id/invoice", submitCommissionInvoice);
 
 // Rotas de leads e negócios
 router.get("/my-leads", getMyLeads);

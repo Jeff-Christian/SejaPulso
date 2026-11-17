@@ -4,7 +4,6 @@ import {
   DollarSign,
   Award,
   Upload,
-  CheckCircle,
   Clock,
   Search,
   FileText,
@@ -33,6 +32,15 @@ export const DashboardPage = () => {
   const [commissions, setCommissions] = useState([]);
   const [loadingSales, setLoadingSales] = useState(false);
 
+  // Resumo real: tier, vendas do mês e saldos (vem de /leads/my-summary)
+  const [summary, setSummary] = useState(null);
+
+  // Envio da NF (link) de uma comissão
+  const [invoiceTarget, setInvoiceTarget] = useState(null);
+  const [invoiceUrl, setInvoiceUrl] = useState("");
+  const [invoiceError, setInvoiceError] = useState("");
+  const [sendingInvoice, setSendingInvoice] = useState(false);
+
   // Lê as informações reais do usuário logado
   const [user] = useState(() => {
     try {
@@ -55,9 +63,18 @@ export const DashboardPage = () => {
     }
   }, []);
 
+  const fetchSummary = useCallback(async () => {
+    try {
+      setSummary(await apiRequest("/leads/my-summary", "GET"));
+    } catch (err) {
+      console.error("Erro ao buscar resumo:", err.message);
+    }
+  }, []);
+
   useEffect(() => {
     fetchMyDeals();
-  }, [activeTab, fetchMyDeals]);
+    fetchSummary();
+  }, [activeTab, fetchMyDeals, fetchSummary]);
 
   // 🟢 2. Busca de CNPJ simplificada sem repassar token explicitamente
   const handleSearchCnpj = async (e) => {
@@ -85,19 +102,81 @@ export const DashboardPage = () => {
     }
   };
 
+  const brl = (cents) =>
+    ((cents || 0) / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+  const fmtDate = (iso) => (iso ? new Date(iso).toLocaleDateString("pt-BR") : "");
+
+  const RATE_LABELS = { START: "Start", STANDARD: "Standard", PRO: "Pro", ENTERPRISE: "Enterprise" };
+
   const affiliateData = {
-    tierName: user.tier?.name || "Tier 1 — Bronze",
-    commissionRate: user.tier?.commissionRate
-      ? `${user.tier.commissionRate}%`
-      : "10%",
-    dealsCount: commissions.length || user.deals?.length || 0,
-    nextTierTarget: 4,
-    balanceAvailable: user.financialSummary?.balanceAvailable || "R$ 0,00",
-    balancePending: user.financialSummary?.balancePending || "R$ 0,00",
+    tierName: summary?.tier?.name ? `Tier ${summary.tier.index} — ${summary.tier.name}` : "—",
+    rates: summary?.tier?.rates || null,
+    monthSales: summary?.month?.sales ?? 0,
+    goalSales: summary?.month?.goalSales ?? null,
+    goalTierName: summary?.month?.goalTierName ?? null,
+    missing: summary?.month?.missing ?? 0,
+    projectedTierName: summary?.month?.projectedTierName ?? "Bronze",
+    totalSales: summary?.totalSales ?? 0,
+    balanceAvailable: brl(summary?.balances?.availableCents),
+    balancePending: brl(summary?.balances?.pendingCents),
+    balancePaid: brl(summary?.balances?.paidCents),
+    holdDays: summary?.holdDays ?? 7,
   };
 
-  const handleFileUpload = () => {
-    alert("Nota Fiscal recebida! O setor financeiro validará o documento.");
+  // Rótulos da venda e da comissão (estados vêm do webhook do Asaas)
+  const DEAL_BADGE = {
+    WAITING_PRICING_SLA: ["Em análise", "amber"],
+    WAITING_FINANCIAL_VALIDATION: ["Em análise", "amber"],
+    AWAITING_DEPOSIT: ["Aguardando sinal", "amber"],
+    DEPOSIT_PAID: ["Sinal pago", "blue"],
+    AWAITING_BALANCE: ["Aguardando saldo", "blue"],
+    PAID_IN_FULL: ["Quitada", "green"],
+    REFUNDED: ["Estornada", "red"],
+    CANCELLED: ["Cancelada", "gray"],
+  };
+  const BADGE_CLASS = {
+    amber: "bg-amber-500/10 text-amber-400 border-amber-500/20",
+    blue: "bg-blue-500/10 text-blue-400 border-blue-500/20",
+    green: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
+    red: "bg-red-500/10 text-red-400 border-red-500/20",
+    gray: "bg-gray-500/10 text-gray-400 border-gray-500/20",
+  };
+
+  const commissionText = (c) => {
+    switch (c.status) {
+      case "HELD":
+        return `Em prazo de desistência até ${fmtDate(c.releaseAt)}`;
+      case "WAITING_INVOICE":
+        return "Aguardando sua NF";
+      case "INVOICE_SUBMITTED":
+        return "NF em validação";
+      case "APPROVED":
+        return "Aprovada — PIX em breve";
+      case "PAID":
+        return `Paga em ${fmtDate(c.paidAt)}`;
+      case "CANCELLED":
+        return "Cancelada (estorno/desistência)";
+      case "REVERSED":
+        return "Estornada após o pagamento";
+      default:
+        return c.status;
+    }
+  };
+
+  const handleSendInvoice = async () => {
+    setSendingInvoice(true);
+    setInvoiceError("");
+    try {
+      await apiRequest(`/leads/commissions/${invoiceTarget}/invoice`, "POST", { invoiceUrl });
+      setInvoiceTarget(null);
+      setInvoiceUrl("");
+      await Promise.all([fetchMyDeals(), fetchSummary()]);
+    } catch (err) {
+      setInvoiceError(err.message || "Erro ao enviar a NF.");
+    } finally {
+      setSendingInvoice(false);
+    }
   };
 
   return (
@@ -129,8 +208,7 @@ export const DashboardPage = () => {
                       Nível de Comissionamento Progressivo
                     </h2>
                     <p className="text-xs text-gray-400">
-                      Aumente sua margem conforme fecha novos negócios no mês
-                      corrente.
+                      Cada sinal pago vale 1 venda. As vendas do mês definem seu nível no mês seguinte.
                     </p>
                   </div>
                   <div className="bg-[#0B132B] border border-[#1E2D50] px-4 py-3 rounded-xl flex items-center space-x-3">
@@ -151,32 +229,49 @@ export const DashboardPage = () => {
                   </div>
                 </div>
 
-                {/* Barra de Progresso */}
+                {/* Percentual por faixa de venda no tier atual */}
+                {affiliateData.rates && (
+                  <div className="flex flex-wrap gap-2">
+                    {Object.entries(affiliateData.rates).map(([band, rate]) => (
+                      <span
+                        key={band}
+                        className="text-[11px] font-mono bg-[#0B132B] border border-[#1E2D50] rounded-lg px-3 py-1.5 text-gray-300"
+                      >
+                        {RATE_LABELS[band]}: <strong className="text-[#00F5D4]">{rate}%</strong>
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {/* Barra de Progresso: vendas deste mês definem o tier do mês que vem */}
                 <div className="space-y-2">
                   <div className="flex justify-between text-xs font-mono">
                     <span className="text-gray-400">
-                      Vendas do Mês:{" "}
-                      <strong className="text-white">
-                        {affiliateData.dealsCount} Contratos
-                      </strong>
+                      Vendas do Mês (sinais pagos):{" "}
+                      <strong className="text-white">{affiliateData.monthSales}</strong>
                     </span>
                     <span className="text-[#00F5D4]">
-                      Faltam{" "}
-                      {Math.max(
-                        0,
-                        affiliateData.nextTierTarget - affiliateData.dealsCount
-                      )}{" "}
-                      vendas para subir de nível
+                      {affiliateData.goalTierName
+                        ? `Faltam ${affiliateData.missing} para ser ${affiliateData.goalTierName} no próximo mês`
+                        : "Nível máximo garantido para o próximo mês"}
                     </span>
                   </div>
                   <div className="w-full h-3 bg-[#0B132B] rounded-full border border-[#1E2D50] overflow-hidden p-0.5">
                     <div
                       className="h-full bg-gradient-to-r from-[#00F5D4] to-[#0EA5E9] rounded-full transition-all duration-500"
                       style={{
-                        width: `${Math.min(100, (affiliateData.dealsCount / affiliateData.nextTierTarget) * 100)}%`,
+                        width: `${
+                          affiliateData.goalSales
+                            ? Math.min(100, (affiliateData.monthSales / affiliateData.goalSales) * 100)
+                            : 100
+                        }%`,
                       }}
                     />
                   </div>
+                  <p className="text-[11px] text-gray-500">
+                    Seu nível vale pelo mês seguinte ao das vendas. No ritmo atual, você começa o próximo mês como{" "}
+                    {affiliateData.projectedTierName}.
+                  </p>
                 </div>
               </div>
 
@@ -193,7 +288,7 @@ export const DashboardPage = () => {
                     {affiliateData.balanceAvailable}
                   </p>
                   <p className="text-[11px] text-gray-400">
-                    Sinal quitado pelo cliente e NF validada.
+                    Aprovado: prazo de desistência encerrado e NF validada. Pago por PIX.
                   </p>
                 </div>
 
@@ -208,7 +303,7 @@ export const DashboardPage = () => {
                     {affiliateData.balancePending}
                   </p>
                   <p className="text-[11px] text-gray-400">
-                    Aguardando recebimento do sinal via Asaas.
+                    {`Em prazo de desistência (${affiliateData.holdDays} dias) ou aguardando NF. Já pago: ${affiliateData.balancePaid}.`}
                   </p>
                 </div>
 
@@ -220,10 +315,10 @@ export const DashboardPage = () => {
                     <TrendingUp className="w-4 h-4 text-emerald-400" />
                   </div>
                   <p className="text-3xl font-black text-white font-mono">
-                    {affiliateData.dealsCount} vendas
+                    {affiliateData.totalSales} vendas
                   </p>
                   <p className="text-[11px] text-gray-400">
-                    Histórico total acumulado no painel.
+                    Total de sinais pagos (estornos não contam).
                   </p>
                 </div>
               </div>
@@ -302,10 +397,44 @@ export const DashboardPage = () => {
                   Minhas Comissões, Vendas & Saques
                 </h2>
                 <p className="text-xs text-gray-400">
-                  Acompanhe as vendas enviadas para validação e anexe sua Nota
-                  Fiscal para liberar os recebimentos.
+                  A comissão é gerada a cada pagamento do cliente (sinal e saldo) e liberada após o
+                  prazo de desistência de {affiliateData.holdDays} dias. Depois, envie o link da sua
+                  Nota Fiscal para receber por PIX.
                 </p>
               </div>
+
+              {invoiceTarget && (
+                <div className="bg-[#0B132B] border border-[#00F5D4]/30 rounded-xl p-4 space-y-3">
+                  <p className="text-xs text-white font-bold">Enviar Nota Fiscal</p>
+                  <input
+                    type="url"
+                    value={invoiceUrl}
+                    onChange={(e) => setInvoiceUrl(e.target.value)}
+                    placeholder="https://link-da-sua-nota-fiscal"
+                    className="w-full bg-[#111D3A] border border-[#1E2D50] rounded-xl px-4 py-2 text-xs text-white focus:outline-none focus:border-[#00F5D4]"
+                  />
+                  {invoiceError && <p className="text-xs text-red-400">{invoiceError}</p>}
+                  <div className="flex gap-2">
+                    <button
+                      onClick={handleSendInvoice}
+                      disabled={sendingInvoice || !invoiceUrl.trim()}
+                      className="bg-[#00F5D4] text-[#0B132B] px-4 py-1.5 rounded-lg text-xs font-bold disabled:opacity-50"
+                    >
+                      {sendingInvoice ? "Enviando..." : "Enviar NF"}
+                    </button>
+                    <button
+                      onClick={() => {
+                        setInvoiceTarget(null);
+                        setInvoiceUrl("");
+                        setInvoiceError("");
+                      }}
+                      className="text-xs text-gray-400 px-3"
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                </div>
+              )}
 
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
@@ -315,52 +444,38 @@ export const DashboardPage = () => {
                       <th className="py-3 px-4">Pacote / Serviço</th>
                       <th className="py-3 px-4">Valor Negociado</th>
                       <th className="py-3 px-4">Status da Venda</th>
+                      <th className="py-3 px-4">Comissões</th>
                       <th className="py-3 px-4 text-right">Ação</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#1E2D50] text-xs">
                     {loadingSales ? (
                       <tr>
-                        <td
-                          colSpan={5}
-                          className="py-8 text-center text-gray-400 font-mono"
-                        >
+                        <td colSpan={6} className="py-8 text-center text-gray-400 font-mono">
                           Carregando histórico de vendas...
                         </td>
                       </tr>
                     ) : commissions.length === 0 ? (
                       <tr>
-                        <td
-                          colSpan={5}
-                          className="py-8 text-center text-gray-500 font-mono"
-                        >
-                          Nenhuma venda registrada ou em análise para este
-                          consultor.
+                        <td colSpan={6} className="py-8 text-center text-gray-500 font-mono">
+                          Nenhuma venda registrada ou em análise para este consultor.
                         </td>
                       </tr>
                     ) : (
                       commissions.map((item) => {
-                        const company =
-                          item.lead?.companyName ||
-                          item.companyName ||
-                          "Empresa Registrada";
-                        const cnpj =
-                          item.lead?.cnpj || item.cnpj || "Não informado";
-                        const isWaitingReview =
-                          item.status === "WAITING_FINANCIAL_VALIDATION" ||
-                          item.status === "WAITING_PRICING_SLA" ||
-                          item.lead?.status === "WAITING_INTERNAL_REVIEW";
+                        const company = item.lead?.companyName || item.companyName || "Empresa Registrada";
+                        const cnpj = item.lead?.cnpj || item.cnpj || "Não informado";
+                        const [badgeText, badgeColor] = DEAL_BADGE[item.status] || [item.status, "gray"];
+                        const comms = [...(item.commissions || [])].sort((x) =>
+                          x.kind === "DEPOSIT" ? -1 : 1,
+                        );
+                        const needsInvoice = comms.filter((c) => c.status === "WAITING_INVOICE");
 
                         return (
-                          <tr
-                            key={item.id}
-                            className="hover:bg-[#0B132B]/50 transition-colors"
-                          >
+                          <tr key={item.id} className="hover:bg-[#0B132B]/50 transition-colors align-top">
                             <td className="py-4 px-4">
                               <p className="font-bold text-white">{company}</p>
-                              <p className="text-[10px] text-gray-400 font-mono">
-                                CNPJ: {cnpj}
-                              </p>
+                              <p className="text-[10px] text-gray-400 font-mono">CNPJ: {cnpj}</p>
                             </td>
                             <td className="py-4 px-4 font-mono text-[#00F5D4]">
                               {getPackageByCode(item.selectedPackage)?.name || item.selectedPackage || "Serviço B2B"}
@@ -369,42 +484,45 @@ export const DashboardPage = () => {
                               {item.finalValue || item.dealValue || "R$ 0,00"}
                             </td>
                             <td className="py-4 px-4">
-                              {isWaitingReview ? (
-                                <span className="inline-flex items-center space-x-1 bg-amber-500/10 text-amber-400 px-2.5 py-1 rounded-full text-[10px] border border-amber-500/20 font-bold">
-                                  <Clock className="w-3 h-3" />
-                                  <span>Em Análise / Pós-Venda</span>
-                                </span>
-                              ) : item.status === "WAITING_INVOICE" ? (
-                                <span className="inline-flex items-center space-x-1 bg-blue-500/10 text-blue-400 px-2.5 py-1 rounded-full text-[10px] border border-blue-500/20 font-bold">
-                                  <Clock className="w-3 h-3" />
-                                  <span>Sinal Pago — Anexar NF</span>
+                              <span
+                                className={`inline-flex items-center space-x-1 px-2.5 py-1 rounded-full text-[10px] border font-bold ${BADGE_CLASS[badgeColor]}`}
+                              >
+                                <span>{badgeText}</span>
+                              </span>
+                            </td>
+                            <td className="py-4 px-4 space-y-1.5">
+                              {comms.length === 0 ? (
+                                <span className="text-[11px] text-gray-500 font-mono">
+                                  Gerada quando o cliente pagar
                                 </span>
                               ) : (
-                                <span className="inline-flex items-center space-x-1 bg-emerald-500/10 text-emerald-400 px-2.5 py-1 rounded-full text-[10px] border border-emerald-500/20 font-bold">
-                                  <CheckCircle className="w-3 h-3" />
-                                  <span>Pago via Pix</span>
-                                </span>
+                                comms.map((c) => (
+                                  <div key={c.id} className="text-[11px]">
+                                    <span className="text-gray-400 font-mono">
+                                      {c.kind === "BALANCE" ? "Saldo" : "Sinal"}:{" "}
+                                    </span>
+                                    <strong className="text-white font-mono">{brl(c.amountCents)}</strong>{" "}
+                                    <span className="text-gray-500">({c.appliedRate}%)</span>
+                                    <div className="text-[10px] text-gray-400">{commissionText(c)}</div>
+                                  </div>
+                                ))
                               )}
                             </td>
                             <td className="py-4 px-4 text-right">
-                              {item.status === "WAITING_INVOICE" ? (
-                                <label className="inline-flex items-center space-x-1.5 bg-[#00F5D4] hover:bg-[#00d6b9] text-[#0B132B] font-bold px-3 py-1.5 rounded-lg text-xs transition-colors cursor-pointer">
+                              {needsInvoice.length > 0 ? (
+                                <button
+                                  onClick={() => {
+                                    setInvoiceTarget(needsInvoice[0].id);
+                                    setInvoiceUrl("");
+                                    setInvoiceError("");
+                                  }}
+                                  className="inline-flex items-center space-x-1.5 bg-[#00F5D4] hover:bg-[#00d6b9] text-[#0B132B] font-bold px-3 py-1.5 rounded-lg text-xs transition-colors"
+                                >
                                   <Upload className="w-3.5 h-3.5" />
-                                  <span>Anexar NF</span>
-                                  <input
-                                    type="file"
-                                    className="hidden"
-                                    onChange={handleFileUpload}
-                                  />
-                                </label>
-                              ) : isWaitingReview ? (
-                                <span className="text-[11px] text-amber-400/80 font-mono">
-                                  Aguardando Validação
-                                </span>
+                                  <span>Enviar NF</span>
+                                </button>
                               ) : (
-                                <span className="text-[11px] text-gray-500 font-mono">
-                                  Concluído
-                                </span>
+                                <span className="text-[11px] text-gray-500 font-mono">—</span>
                               )}
                             </td>
                           </tr>

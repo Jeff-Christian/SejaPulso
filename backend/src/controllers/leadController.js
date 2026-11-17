@@ -361,7 +361,17 @@ export const getMyDeals = async (req, res) => {
             status: true,
           },
         },
-        commissions: true, // 👈 Alterado de 'commission: true' para 'commissions: true'
+        commissions: {
+          select: {
+            id: true,
+            kind: true,
+            status: true,
+            amountCents: true,
+            appliedRate: true,
+            releaseAt: true,
+            paidAt: true,
+          },
+        },
       },
       orderBy: { closedAt: "desc" },
     });
