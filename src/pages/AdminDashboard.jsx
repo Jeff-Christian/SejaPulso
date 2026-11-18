@@ -5,6 +5,7 @@ import { AddAffiliateModal } from "../components/AddAffiliateModal";
 import { EditAffiliateModal } from "../components/EditAffiliateModal";
 import { ImportLeadsTab } from "../components/ImportLeadsTab";
 import { AdminLeadsTab } from "../components/AdminLeadsTab";
+import { AdminCommissionsTab } from "../components/AdminCommissionsTab";
 import {
   ShieldCheck,
   Users,
@@ -121,6 +122,21 @@ export const AdminDashboard = () => {
       } catch (err) {
         setError(err.message || "Erro ao remover consultor.");
       }
+    }
+  };
+
+  // Segunda cobrança (50%): só aparece com o sinal pago; o servidor valida de novo
+  const handleBalanceCharge = async (deal) => {
+    setActionSuccess("");
+    setError("");
+    if (!window.confirm(`Gerar a cobrança do saldo de "${deal.lead?.companyName || "cliente"}"?`)) return;
+    try {
+      const token = localStorage.getItem("token");
+      const r = await apiRequest(`/admin/deals/${deal.id}/create-balance-charge`, "POST", null, token);
+      setActionSuccess(r?.message || "Cobrança do saldo gerada!");
+      fetchData();
+    } catch (err) {
+      setError(err.message || "Erro ao gerar a cobrança do saldo.");
     }
   };
 
@@ -346,7 +362,7 @@ export const AdminDashboard = () => {
                 <p className="text-xs text-gray-400 mt-1">
                   Confira as vendas enviadas pelos consultores. Clique em
                   "Finalizar Venda" para alinhar os termos com o cliente e
-                  emitir a cobrança do sinal (50%).
+                  emitir a cobrança do sinal (50%). Com o sinal pago, o botão da segunda cobrança é liberado.
                 </p>
               </div>
 
@@ -429,12 +445,7 @@ export const AdminDashboard = () => {
 
                           {/* Coluna de Ações com Trava de Botão */}
                           <td className="py-3.5 px-4 text-right">
-                            {deal.asaasPaymentId ? (
-                              <span className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-bold px-3 py-1.5 rounded-lg text-xs inline-flex items-center gap-1.5 cursor-not-allowed opacity-80">
-                                <CheckCircle className="w-3.5 h-3.5" />
-                                <span>Cobrança Gerada</span>
-                              </span>
-                            ) : (
+                            {!deal.asaasPaymentId ? (
                               <button
                                 onClick={() => {
                                   setSelectedDealToEdit(deal);
@@ -444,6 +455,26 @@ export const AdminDashboard = () => {
                               >
                                 Finalizar Venda
                               </button>
+                            ) : deal.status === "DEPOSIT_PAID" ? (
+                              <button
+                                onClick={() => handleBalanceCharge(deal)}
+                                className="bg-[#00F5D4] text-[#0B132B] font-bold px-3.5 py-1.5 rounded-lg text-xs hover:opacity-90 transition shadow-md"
+                              >
+                                Gerar cobrança do saldo
+                              </button>
+                            ) : deal.status === "AWAITING_BALANCE" ? (
+                              <span className="bg-blue-500/10 text-blue-400 border border-blue-500/30 font-bold px-3 py-1.5 rounded-lg text-xs">
+                                Aguardando saldo
+                              </span>
+                            ) : deal.status === "REFUNDED" ? (
+                              <span className="bg-red-500/10 text-red-400 border border-red-500/30 font-bold px-3 py-1.5 rounded-lg text-xs">
+                                Estornada
+                              </span>
+                            ) : (
+                              <span className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-bold px-3 py-1.5 rounded-lg text-xs inline-flex items-center gap-1.5">
+                                <CheckCircle className="w-3.5 h-3.5" />
+                                <span>Aguardando sinal</span>
+                              </span>
                             )}
                           </td>
                         </tr>
@@ -466,6 +497,9 @@ export const AdminDashboard = () => {
             </section>
           )}
           
+          {/* ABA: COMISSÕES E PIX */}
+          {activeTab === "admin_commissions" && <AdminCommissionsTab />}
+
           {/* ABA 4: IMPORTAÇÃO DE LEADS */}
           {activeTab === "admin_pool" && <ImportLeadsTab />}
 

@@ -36,6 +36,7 @@ export const Sidebar = ({ activeTab, onSelectTab, onOpenAddModal }) => {
     { id: "admin_pool", label: "Gestão Pool B2B", icon: Building2 },
     { id: "admin_leads", label: "Leads & Fichas", icon: ClipboardList },
     { id: "financial", label: "Financeiro & Asaas", icon: DollarSign },
+    { id: "admin_commissions", label: "Comissões & PIX", icon: Receipt },
   ];
 
   const currentMenuItems = isAdmin ? adminMenuItems : affiliateMenuItems;

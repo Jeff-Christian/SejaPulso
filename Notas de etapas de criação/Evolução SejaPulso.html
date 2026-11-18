@@ -1,0 +1,159 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Evolução SejaPulso</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: cabeçalho com progresso geral, bloco "Prioridades" e uma seção por etapa com itens marcáveis */
+:root{
+  --bg:#f5f6f8; --surface:#ffffff; --fg:#161b26; --muted:#5d6577; --line:#dfe3ea;
+  --accent:#0b7a6b; --accent-soft:#dff3ef; --warn:#a15c00; --warn-soft:#fdf0d9; --bad:#b3261e; --bad-soft:#fbe5e3; --done:#3d4a63;
+  --font-body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif; --font-head:"Space Grotesk","Inter",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0d1320; --surface:#141c2e; --fg:#e8ecf5; --muted:#9aa4ba; --line:#243049;
+  --accent:#3fd8c0; --accent-soft:#10332f; --warn:#f2b45a; --warn-soft:#3a2d14; --bad:#ff8a80; --bad-soft:#3d1a18; --done:#8da0c4; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0d1320; --surface:#141c2e; --fg:#e8ecf5; --muted:#9aa4ba; --line:#243049;
+  --accent:#3fd8c0; --accent-soft:#10332f; --warn:#f2b45a; --warn-soft:#3a2d14; --bad:#ff8a80; --bad-soft:#3d1a18; --done:#8da0c4; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-body);line-height:1.5;
+  padding-block:28px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:28px}
+h1{font-family:var(--font-head);font-size:28px;margin:0;text-wrap:balance}
+h2{font-family:var(--font-head);font-size:18px;margin:0}
+p{margin:0}
+.sub{color:var(--muted);font-size:13px;margin-top:6px}
+.bar{height:8px;background:var(--line);border-radius:99px;overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--accent)}
+.top{display:flex;flex-direction:column;gap:10px}
+.top .row{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.prio{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.prio>div{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
+.prio h3{font-size:12px;letter-spacing:.06em;text-transform:uppercase;margin:0 0 8px;color:var(--muted)}
+.prio ul{margin:0;padding-left:18px;font-size:13px;display:flex;flex-direction:column;gap:5px}
+section{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.shead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.count{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+ul.items{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.item{display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--line);align-items:flex-start}
+.item:first-child{border-top:0}
+.item input{margin-top:3px;width:17px;height:17px;accent-color:var(--accent);flex:none}
+.item label{flex:1;min-width:0;cursor:pointer}
+.item .t{font-size:14px}
+.item.done .t{color:var(--done);text-decoration:line-through;text-decoration-color:var(--line)}
+.item .n{font-size:12px;color:var(--muted);margin-top:2px}
+.chip{font-size:11px;font-weight:600;padding:2px 8px;border-radius:99px;white-space:nowrap;flex:none;margin-top:2px}
+.p1{background:var(--bad-soft);color:var(--bad)} .p2{background:var(--warn-soft);color:var(--warn)} .p3{background:var(--accent-soft);color:var(--accent)} .p0{background:var(--line);color:var(--muted)}
+.foot{font-size:12px;color:var(--muted)}
+button{font:inherit;font-size:12px;color:var(--muted);background:none;border:1px solid var(--line);border-radius:8px;padding:4px 10px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+</style>
+<div class="wrap">
+  <header class="top">
+    <div><h1>Evolução SejaPulso</h1><p class="sub">Atualizado em 17/11/2026 (tarde). Itens já marcados foram entregues; clique para marcar ou desmarcar.</p></div>
+    <div class="bar"><i id="totalbar"></i></div>
+    <div class="row"><span id="totaltxt"></span><button id="reset" type="button">Voltar ao estado entregue</button></div>
+  </header>
+
+  <div class="prio">
+    <div><h3>Agora (antes de rodar com dinheiro real)</h3><ul>
+      <li>Testar pagamentos de ponta a ponta com o simulador</li>
+      <li>Ligar o job de expiração de reservas no app.js</li>
+      <li>Decidir NF / recibo com o advogado</li>
+      <li>Termo anti-bypass e termos do programa</li>
+      <li>Claim sem race condition e filtro por consultor (IDOR)</li>
+    </ul></div>
+    <div><h3>Em seguida</h3><ul>
+      <li>LGPD: base legal, opt-out, política e log de exportações</li>
+      <li>Notificações (sinal pago, comissão liberada)</li>
+      <li>Materiais e treinamento</li>
+      <li>Valor da venda como número (sair de String)</li>
+    </ul></div>
+    <div><h3>Quando houver volume</h3><ul>
+      <li>Calculadora de comissão e cases</li>
+      <li>Prompt da IA com CNAE, porte e idade</li>
+      <li>Zod e rate limit completos, token com refresh</li>
+      <li>Etapa 7 (exportação, métricas, antifraude, ranking)</li>
+    </ul></div>
+  </div>
+
+  <main id="sections" class="wrap" style="gap:16px"></main>
+  <p class="foot">As marcas ficam salvas só neste navegador. Peça para eu atualizar a página quando algo novo for entregue.</p>
+</div>
+<script>
+// done = entregue; p = prioridade (1 agora, 2 em seguida, 3 depois, 0 sem prioridade/descartado)
+var DATA=[
+ {t:"Etapa 1: Dashboard e fila de leads",items:[
+  {id:"1a",t:"Importação de planilha de leads para o banco",done:1,n:"~500 leads importados. A planilha completa (~3000 SP) pode ser importada quando quiser."},
+  {id:"1b",t:"Tabulação do contato (7 resultados)",done:1},
+  {id:"1c",t:"Histórico de eventos do lead (LeadActivity)",done:1,n:"Cada tabulação vira uma linha no histórico."},
+  {id:"1d",t:"Expiração da reserva (7 dias sem tabulação volta ao pool)",done:1},
+  {id:"1e",t:"Carência de 90 dias para sem interesse",done:1},
+  {id:"1f",t:"Ficha 360° no Admin com busca e filtros no servidor",done:1}]},
+ {t:"Etapa 2: Controle de custo da IA",items:[
+  {id:"2a",t:"Cache do pitch por CNPJ",done:1},
+  {id:"2b",t:"Limite diário de chamadas",done:1},
+  {id:"2c",t:"Pausa quando acaba o saldo; GPT principal e Gemini de complemento",done:1},
+  {id:"2d",t:"Fallback sem erro 429 na tela",done:1},
+  {id:"2e",t:"Feedback \"ajudou / não ajudou\"",p:0,n:"Descartado: desnecessário no início da operação."},
+  {id:"2f",t:"Enriquecer o prompt com CNAE, porte e idade da empresa",p:3}]},
+ {t:"Etapa 3: Pagamentos e comissão",items:[
+  {id:"3a",t:"Webhook do Asaas processando sinal, saldo, estorno e exclusão",done:1,n:"Código rodando. Falta validar com pagamentos de teste."},
+  {id:"3b",t:"Máquina de estados da venda",done:1},
+  {id:"3c",t:"Segunda cobrança (50%), travada se houver estorno",done:1},
+  {id:"3d",t:"Comissão por pagamento, tier mensal e prazo de desistência de 7 dias",done:1},
+  {id:"3e",t:"Visão Geral e aba Vendas do consultor com dados reais",done:1,n:"Placeholders removidos."},
+  {id:"3f",t:"Teste de ponta a ponta: lançamento, sinal, comissão, saldo, finalização",p:1},
+  {id:"3g",t:"Painel Admin: aprovar comissão e marcar PIX como pago",done:1,n:"Aba Comissões & PIX, com botão da segunda cobrança na aba Financeiro. Falta testar."},
+  {id:"3j",t:"Ligar o job de expiração de reservas no app.js",p:1,n:"Está comentado no app.js; o arquivo certo é services/leadExpiryService.js."},
+  {id:"3h",t:"NF / recibo do consultor",p:1,n:"Em análise jurídica: pode deixar de exigir CNPJ e aceitar só recibo ou comprovante de PIX. Hoje o consultor informa um link; COMMISSION_REQUIRE_INVOICE=false pula a etapa."},
+  {id:"3i",t:"Notificações (sinal pago, comissão liberada)",p:2}]},
+ {t:"Etapa 4: Segurança e integridade",items:[
+  {id:"4a",t:"Claim sem race condition (restrição única no CNPJ ativo)",p:1,n:"O claim em si já usa atualização atômica; falta a restrição no banco."},
+  {id:"4b",t:"Filtrar por consultor em toda consulta (IDOR)",p:1},
+  {id:"4c",t:"Limite de tentativas no login",done:1,n:"Corrigido: o limitador agora vem antes das rotas."},
+  {id:"4d",t:"Validação com Zod",p:3},
+  {id:"4e",t:"Valor da venda como número em vez de String",p:2,n:"A coluna em centavos (totalCents) já existe e é usada pelos pagamentos."},
+  {id:"4f",t:"Token: comportamento após expirar",p:3}]},
+ {t:"Etapa 5: Conteúdo e vendas",items:[
+  {id:"5a",t:"Tela de cardápio de serviços",done:1},
+  {id:"5b",t:"Checklist de primeiros passos do consultor",done:1},
+  {id:"5c",t:"Materiais e treinamento (vídeos, books)",p:2},
+  {id:"5d",t:"Calculadora de comissão",p:3},
+  {id:"5e",t:"Cases de uma página",p:3}]},
+ {t:"Etapa 6: Jurídico e LGPD",items:[
+  {id:"6a",t:"Termo anti-bypass (aceite com data, IP e hash) e termos do programa",p:1},
+  {id:"6b",t:"Base legal, origem do dado, opt-out e política de privacidade",p:2},
+  {id:"6c",t:"Log de auditoria das exportações",p:2}]},
+ {t:"Etapa 7: Volume",items:[
+  {id:"7a",t:"Exportação, métricas, antifraude, ranking e operação",p:3,n:"Adiada até haver volume."}]}
+];
+var KEY="sejapulso-tracker-v1", saved={};
+try{saved=JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){}
+function isDone(i){return (i.id in saved)?saved[i.id]:!!i.done}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(saved))}catch(e){}}
+var CH={1:["Agora","p1"],2:["Em seguida","p2"],3:["Depois","p3"],0:["Descartado","p0"]};
+function render(){
+  var root=document.getElementById("sections"),all=0,ok=0,html="";
+  DATA.forEach(function(s){
+    var d=s.items.filter(isDone).length;all+=s.items.length;ok+=d;
+    html+='<section><div class="shead"><h2>'+s.t+'</h2><span class="count">'+d+' de '+s.items.length+'</span></div>'
+      +'<div class="bar"><i style="width:'+Math.round(d/s.items.length*100)+'%"></i></div><ul class="items">';
+    s.items.forEach(function(i){
+      var dn=isDone(i),c=(!dn&&i.p!==undefined)?CH[i.p]:null;
+      html+='<li class="item'+(dn?' done':'')+'"><input type="checkbox" id="c-'+i.id+'" data-id="'+i.id+'"'+(dn?' checked':'')+'>'
+        +'<label for="c-'+i.id+'"><div class="t">'+i.t+'</div>'+(i.n?'<div class="n">'+i.n+'</div>':'')+'</label>'
+        +(c?'<span class="chip '+c[1]+'">'+c[0]+'</span>':'')+'</li>';
+    });
+    html+='</ul></section>';
+  });
+  root.innerHTML=html;
+  document.getElementById("totalbar").style.width=Math.round(ok/all*100)+"%";
+  document.getElementById("totaltxt").textContent=ok+" de "+all+" itens concluídos";
+}
+document.getElementById("sections").addEventListener("change",function(e){
+  var id=e.target.getAttribute("data-id");if(!id)return;saved[id]=e.target.checked;save();render();
+});
+document.getElementById("reset").addEventListener("click",function(){saved={};save();render()});
+render();
+</script>
+
+</body></html>

@@ -11,8 +11,8 @@ import leadRoutes from "./routes/leadRoutes.js";
 // Importação das rotas de webhook e do serviço de jobs de pagamento
 import webhookRoutes from "./routes/webhookRoutes.js";
 import { startPaymentJobs } from "./services/paymentJobs.js";
-// Se já tiver o job de expiração de reservas criado, descomente a linha abaixo:
-// import { startReservationExpiryJob } from './services/reservationExpiryJob.js';
+// Job que devolve ao pool as reservas sem tabulação há mais de 7 dias
+import { startReservationExpiryJob } from "./services/leadExpiryService.js";
 
 dotenv.config();
 
@@ -57,5 +57,5 @@ const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
   console.log(`⚡ API SejaPulso rodando com sucesso na porta ${PORT}`);
   startPaymentJobs();
-  // startReservationExpiryJob(); // Descomente se já existir no projeto
+  startReservationExpiryJob();
 });
