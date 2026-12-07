@@ -1,50 +1,72 @@
-import React, { useEffect, useState } from "react";
-import { FileText, ExternalLink, CheckCircle, Clock, AlertTriangle } from "lucide-react";
+import React, { useEffect, useState, useCallback } from "react";
+import { FileText, ExternalLink, CheckCircle, Clock, AlertTriangle, ShieldCheck } from "lucide-react";
 import { apiRequest } from "../services/api";
 
 const BAND_LABEL = { START: "Start", STANDARD: "Standard", PRO: "Pro", ENTERPRISE: "Enterprise" };
 const fmt = (iso) => (iso ? new Date(iso).toLocaleDateString("pt-BR") : "");
+const fmtDateTime = (iso) => (iso ? new Date(iso).toLocaleString("pt-BR") : "");
 
 export const ContractTab = () => {
   const [c, setC] = useState(null);
   const [error, setError] = useState("");
+  const [checkedTerms, setCheckedTerms] = useState(false);
+  const [accepting, setAccepting] = useState(false);
 
-  useEffect(() => {
+  const loadContract = useCallback(() => {
     apiRequest("/leads/my-contract", "GET")
       .then(setC)
       .catch((e) => setError(e.message || "Erro ao carregar o contrato."));
   }, []);
 
+  useEffect(() => {
+    loadContract();
+  }, [loadContract]);
+
+  const handleAcceptTerms = async () => {
+    if (!checkedTerms) return;
+    setAccepting(true);
+    setError("");
+    try {
+      await apiRequest("/leads/my-contract/accept", "POST", { accepted: true });
+      await loadContract();
+    } catch (e) {
+      setError(e.message || "Erro ao registrar o aceite dos termos.");
+    } finally {
+      setAccepting(false);
+    }
+  };
+
   if (error) return <div className="p-4 bg-red-500/10 border border-red-500/30 text-red-400 rounded-xl text-xs">{error}</div>;
   if (!c) return <div className="text-gray-400 font-mono text-xs">Carregando contrato...</div>;
 
   const contractLink = c.signUrl || c.pdfUrl;
+  const hasAccepted = Boolean(c.accepted || c.signed);
 
   const steps = [
     {
-      done: Boolean(contractLink) || c.signed,
-      title: "Baixe o seu contrato",
-      hint: "Abra o documento emitido com os seus dados, leia com calma e salve o PDF no seu dispositivo.",
+      done: hasAccepted,
+      title: "Aceite eletrônico do Termo Anti-Bypass",
+      hint: "Leia as cláusulas de parceria B2B e não-circunvenção abaixo e registre sua concordância formal.",
     },
     {
       done: c.signed,
-      title: "Assine digitalmente pelo gov.br",
-      hint: "Acesse assinador.iti.br com sua conta gov.br (nível Prata ou Ouro), assine o PDF e envie o arquivo assinado para a Pulso Tech.",
+      title: "Assine o PDF individual pelo gov.br",
+      hint: "Baixe seu contrato personalizado, assine em assinador.iti.br (conta Prata ou Ouro) e envie o arquivo assinado para a Pulso Tech.",
     },
     {
       done: c.signed,
-      title: "Aguarde a confirmação",
-      hint: "O Admin confere a assinatura digital, aplica a assinatura da empresa e libera sua conta.",
+      title: "Confirmação e liberação do Admin",
+      hint: "O Admin confere sua assinatura digital, aplica a assinatura da empresa e libera o acesso aos leads.",
     },
   ];
 
   return (
     <div className="space-y-6">
-      <div className="bg-[#111D3A] border border-[#1E2D50] rounded-2xl p-6 space-y-4">
+      <div className="bg-[#111D3A] border border-[#1E2D50] rounded-2xl p-6 space-y-5">
         <div className="flex items-start justify-between gap-4 flex-wrap">
           <div>
             <span className="text-xs font-mono text-[#00F5D4] uppercase tracking-wider">Programa de parceiros</span>
-            <h2 className="text-xl font-black text-white mt-1">Meu Contrato</h2>
+            <h2 className="text-xl font-black text-white mt-1">Meu Contrato & Termo Non-Bypass</h2>
             <p className="text-xs text-gray-400 mt-1">Versão {c.version}{c.draft ? " (minuta em revisão)" : ""}</p>
           </div>
           {c.signed ? (
@@ -67,7 +89,7 @@ export const ContractTab = () => {
 
         {!c.signed && c.required && (
           <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-3 text-xs text-red-300">
-            Enquanto o contrato não estiver assinado e confirmado, não é possível reservar leads nem enviar vendas.
+            Enquanto o termo não for aceito e o contrato assinado no gov.br não for confirmado, não é possível reservar leads nem enviar vendas.
           </div>
         )}
 
@@ -89,31 +111,87 @@ export const ContractTab = () => {
           ))}
         </ol>
 
+        {/* Bloco de Aceite Eletrônico Formal (Audit Log) */}
+        <div className="bg-[#0B132B] border border-[#1E2D50] rounded-xl p-4 space-y-3">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <span className="text-xs font-bold text-white flex items-center gap-1.5">
+              <ShieldCheck className="w-4 h-4 text-[#00F5D4]" />
+              Termo de Parceria B2B, Sigilo e Não-Circunvenção (Non-Bypass)
+            </span>
+            <span className="text-[10px] font-mono text-gray-500">
+              SHA-256: {c.termsHash?.slice(0, 16)}...
+            </span>
+          </div>
+
+          <pre className="whitespace-pre-wrap font-sans text-xs text-gray-300 bg-[#111D3A]/60 border border-[#1E2D50] rounded-lg p-3 leading-relaxed">
+            {c.termsText}
+          </pre>
+
+          {hasAccepted ? (
+            <div className="text-[11px] font-mono text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded-lg px-3 py-2">
+              ✓ Aceite eletrônico registrado
+              {c.acceptance?.acceptedAt ? ` em ${fmtDateTime(c.acceptance.acceptedAt)}` : ""}
+              {c.acceptance?.ipAddress ? ` • IP: ${c.acceptance.ipAddress}` : ""}
+              {c.acceptance?.documentHash ? ` • Hash: ${c.acceptance.documentHash.slice(0, 12)}...` : ""}
+            </div>
+          ) : (
+            <div className="space-y-3 pt-1">
+              <label className="flex items-start gap-2.5 cursor-pointer text-xs text-gray-300">
+                <input
+                  type="checkbox"
+                  checked={checkedTerms}
+                  onChange={(e) => setCheckedTerms(e.target.checked)}
+                  className="mt-0.5 accent-[#00F5D4]"
+                />
+                <span>
+                  Li e concordo integralmente com o <strong>Termo de Parceria B2B e Non-Bypass (Versão {c.version})</strong>, estando ciente de que este aceite eletrônico registra data, hora, endereço IP e hash criptográfico do documento.
+                </span>
+              </label>
+
+              <button
+                type="button"
+                disabled={!checkedTerms || accepting}
+                onClick={handleAcceptTerms}
+                className="bg-[#00F5D4] text-[#0B132B] font-bold text-xs px-4 py-2 rounded-lg hover:opacity-90 transition disabled:opacity-40"
+              >
+                {accepting ? "Registrando aceite..." : "Registrar aceite eletrônico"}
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Botões do PDF Individual e Assinador gov.br (liberados após aceite eletrônico) */}
         <div className="flex flex-wrap gap-3 pt-1">
-          {contractLink ? (
-            <a
-              href={contractLink}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0B132B] bg-[#00F5D4] rounded-lg px-3.5 py-2 hover:opacity-90 transition"
-            >
-              <FileText className="w-4 h-4" /> Baixar meu contrato (PDF)
-            </a>
+          {!hasAccepted ? (
+            <span className="text-xs text-gray-400">
+              Registre o aceite eletrônico acima para liberar o download do contrato PDF e o link do assinador gov.br.
+            </span>
+          ) : contractLink ? (
+            <>
+              <a
+                href={contractLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0B132B] bg-[#00F5D4] rounded-lg px-3.5 py-2 hover:opacity-90 transition"
+              >
+                <FileText className="w-4 h-4" /> Baixar meu contrato (PDF)
+              </a>
+
+              {!c.signed && (
+                <a
+                  href="https://assinador.iti.br"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-white border border-[#1E2D50] rounded-lg px-3.5 py-2 hover:border-[#00F5D4] transition"
+                >
+                  <ExternalLink className="w-4 h-4 text-[#00F5D4]" /> Abrir assinador gov.br
+                </a>
+              )}
+            </>
           ) : (
             <span className="text-xs text-gray-400">
-              Seu contrato individual está sendo preparado e será disponibilizado aqui pela Pulso Tech.
+              Aceite registrado! Seu contrato individual em PDF está sendo preparado e será disponibilizado aqui pela Pulso Tech.
             </span>
-          )}
-
-          {!c.signed && contractLink && (
-            <a
-              href="https://assinador.iti.br"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-white border border-[#1E2D50] rounded-lg px-3.5 py-2 hover:border-[#00F5D4] transition"
-            >
-              <ExternalLink className="w-4 h-4 text-[#00F5D4]" /> Abrir assinador gov.br
-            </a>
           )}
         </div>
 

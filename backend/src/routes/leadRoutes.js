@@ -39,8 +39,8 @@ import {
   submitCommissionInvoice,
 } from "../controllers/salesSummaryController.js";
 
-import { getMyContract } from "../controllers/contractController.js";
 import { requireSignedContract } from "../middlewares/contractGate.js";
+import { getMyContract, acceptMyContract } from "../controllers/contractController.js";
 
 const router = Router();
 
@@ -84,6 +84,7 @@ router.post("/onboarding/dismiss", dismissOnboarding);
 
 // Contrato do consultor
 router.get("/my-contract", getMyContract);
+router.post("/my-contract/accept", acceptMyContract);
 
 // Rotas de resumo de vendas e comissões
 router.get("/my-summary", getMySummary);

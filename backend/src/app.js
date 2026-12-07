@@ -28,10 +28,21 @@ const loginLimiter = rateLimit({
 
 const app = express();
 
+// Confia no primeiro proxy (Render/Railway/Cloudflare) para capturar req.ip e rate-limit corretamente
+app.set("trust proxy", 1);
+
+const allowedOrigins = [
+  "http://localhost:5173",
+  "http://127.0.0.1:5173",
+  ...(process.env.FRONTEND_URL
+    ? process.env.FRONTEND_URL.split(",").map((u) => u.trim())
+    : []),
+];
+
 // Configuração do CORS para permitir requisições do Frontend
 app.use(
   cors({
-    origin: ["http://localhost:5173", "http://127.0.0.1:5173"],
+    origin: allowedOrigins,
     credentials: true,
   }),
 );

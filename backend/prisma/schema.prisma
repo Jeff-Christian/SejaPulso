@@ -104,10 +104,25 @@ model Affiliate {
   materialsViewedAt     DateTime?
   onboardingDismissedAt DateTime?
 
-  contractSigned Boolean         @default(false)
-  contractSignedAt DateTime?
-  contractVersion  String?
-  contractSignUrl  String?
+  contractSigned      Boolean                  @default(false)
+  contractSignedAt    DateTime?
+  contractVersion     String?
+  contractSignUrl     String?
+  contractAcceptances ContractAcceptanceLog[]
+}
+
+model ContractAcceptanceLog {
+  id              String    @id @default(uuid())
+  affiliateId     String
+  affiliate       Affiliate @relation(fields: [affiliateId], references: [id], onDelete: Cascade)
+  contractVersion String
+  documentHash    String
+  termsSnapshot   String    @db.Text
+  ipAddress       String
+  userAgent       String?
+  acceptedAt      DateTime  @default(now())
+
+  @@index([affiliateId, contractVersion])
 }
 
 model Lead {
