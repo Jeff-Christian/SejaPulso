@@ -91,7 +91,6 @@ model Affiliate {
   phone          String
   status         AffiliateStatus @default(PENDING_APPROVAL)
   pixKey         String?
-  contractSigned Boolean         @default(false)
   createdAt      DateTime        @default(now())
 
   tierId         Int?
@@ -104,6 +103,11 @@ model Affiliate {
   pricingViewedAt       DateTime?
   materialsViewedAt     DateTime?
   onboardingDismissedAt DateTime?
+
+  contractSigned Boolean         @default(false)
+  contractSignedAt DateTime?
+  contractVersion  String?
+  contractSignUrl  String?
 }
 
 model Lead {

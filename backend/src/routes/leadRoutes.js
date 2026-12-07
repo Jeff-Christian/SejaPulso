@@ -39,6 +39,9 @@ import {
   submitCommissionInvoice,
 } from "../controllers/salesSummaryController.js";
 
+import { getMyContract } from "../controllers/contractController.js";
+import { requireSignedContract } from "../middlewares/contractGate.js";
+
 const router = Router();
 
 // Middleware de autenticação aplicado a todas as rotas de /leads
@@ -79,6 +82,9 @@ router.get("/onboarding", getOnboarding);
 router.post("/onboarding/seen", markOnboardingSeen);
 router.post("/onboarding/dismiss", dismissOnboarding);
 
+// Contrato do consultor
+router.get("/my-contract", getMyContract);
+
 // Rotas de resumo de vendas e comissões
 router.get("/my-summary", getMySummary);
 router.post("/commissions/:id/invoice", submitCommissionInvoice);
@@ -87,15 +93,15 @@ router.post("/commissions/:id/invoice", submitCommissionInvoice);
 router.get("/my-leads", getMyLeads);
 router.get("/consult/:cnpj", consultLimiter, consultCnpjAndCheckOwnership);
 router.get("/", requireAdmin, listLeads);
-router.post("/claim", claimLead);
+router.post("/claim", requireSignedContract, claimLead);
 router.get("/my-deals", getMyDeals);
-router.post("/:id/handover", handoverLead);
+router.post("/:id/handover", requireSignedContract, handoverLead);
 
 // Rotas do pool de leads
 router.get("/pool", poolLimiter, getPool);
 router.get("/pool/facets", poolLimiter, getPoolFacets);
-router.post("/pool/next", poolLimiter, nextLead);
-router.post("/pool/:id/claim", claimFromPool);
+router.post("/pool/next", poolLimiter, requireSignedContract, nextLead);
+router.post("/pool/:id/claim", requireSignedContract, claimFromPool);
 router.post("/:id/tabulate", tabulateLead);
 
 // Rota para gerar pitch (abordagem) para o lead

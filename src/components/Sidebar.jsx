@@ -9,15 +9,19 @@ import {
   Users, 
   DollarSign, 
   UserPlus,
-  ClipboardList
+  ClipboardList,
+  FileSignature,
+  BookOpen,
 } from "lucide-react";
 import LogoPulso from "../assets/SejaPulsoLogo.png";
-import { getAuthUser } from "../services/api"; // 👈 Importa a busca segura em memória
+import { getAuthUser } from "../services/api";
 
-export const Sidebar = ({ activeTab, onSelectTab, onOpenAddModal }) => {
-  // 🔒 Lê o usuário autenticado em memória (sem localStorage)
+const CONTRACT_GATED_TABS = new Set(["my-leads", "leads", "sales"]);
+
+export const Sidebar = ({ activeTab, onSelectTab, onOpenAddModal, contract }) => {
   const user = getAuthUser() || {};
   const isAdmin = user.role === "ADMIN";
+  const isContractBlocked = Boolean(contract?.required && !contract?.signed);
 
   // Menu para Afiliados/Consultores
   const affiliateMenuItems = [
@@ -27,7 +31,9 @@ export const Sidebar = ({ activeTab, onSelectTab, onOpenAddModal }) => {
     { id: "sales", label: "Vendas & Notas Fiscais", icon: Receipt },
     { id: "pricing", label: "Cardápio de Serviços", icon: Layers },
     { id: "materials", label: "Materiais & Book", icon: FolderOpen },
-  ];
+    { id: "guide", label: "Guia de Integração", icon: BookOpen },
+    { id: "contract", label: "Meu Contrato", icon: FileSignature },
+  ].filter((item) => !isContractBlocked || !CONTRACT_GATED_TABS.has(item.id));
 
   // Menu exclusivo para o perfil Administrador
   const adminMenuItems = [

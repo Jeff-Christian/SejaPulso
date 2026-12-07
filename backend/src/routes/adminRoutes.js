@@ -20,7 +20,8 @@ import {
 } from "../controllers/leadImportController.js";
 import {
   listCommissions, approveCommission, rejectInvoice, markCommissionPaid,
-} from "../controllers/AdminCommissionController.js";
+} from "../controllers/adminCommissionController.js";
+import { adminSetContract } from "../controllers/ContractController.js";
 import { createBalanceCharge } from "../controllers/dealBalanceController.js";
 import {
   getAdminLeads, getAdminLeadStats, getAdminLeadDetail, updateLeadContact, runLeadExpiry,
@@ -52,6 +53,7 @@ router.get("/affiliates/pending", async (req, res) => {
 router.get("/affiliates/:id", getAffiliateDetails);
 router.put("/affiliates/:id", updateAffiliateDetails);
 router.delete("/affiliates/:id", deleteAffiliate);
+router.patch("/affiliates/:id/contract", adminSetContract);
 
 // Criação e alteração de status de afiliados
 router.post("/affiliates", createAffiliateDirectly);

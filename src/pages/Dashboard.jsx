@@ -16,6 +16,8 @@ import { MyLeadsTab } from "../components/MyLeadsTab";
 import { FirstStepsChecklist } from "../components/FirstStepsChecklist";
 import { PoolQueue } from "../components/PoolQueue";
 import { ServiceCatalogTab } from "../components/ServiceCatalogTab";
+import { ContractTab } from "../components/ContractTab";
+import { IntegrationGuideTab } from "../components/IntegrationGuideTab";
 import { getPackageByCode } from "../config/serviceCatalog";
 import { apiRequest } from "../services/api";
 
@@ -34,6 +36,19 @@ export const DashboardPage = () => {
 
   // Resumo real: tier, vendas do mês e saldos (vem de /leads/my-summary)
   const [summary, setSummary] = useState(null);
+
+  // Contrato: avisa na Visão Geral enquanto não estiver assinado
+  const [contract, setContract] = useState(null);
+  useEffect(() => {
+    apiRequest("/leads/my-contract", "GET").then(setContract).catch(() => setContract(null));
+  }, [activeTab]);
+
+  const isContractBlocked = Boolean(contract?.required && !contract?.signed);
+  useEffect(() => {
+    if (isContractBlocked && ["my-leads", "leads", "sales"].includes(activeTab)) {
+      setActiveTab("contract");
+    }
+  }, [isContractBlocked, activeTab]);
 
   // Envio da NF (link) de uma comissão
   const [invoiceTarget, setInvoiceTarget] = useState(null);
@@ -182,7 +197,7 @@ export const DashboardPage = () => {
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-[#0B132B] text-white font-sans selection:bg-[#00F5D4] selection:text-black">
       {/* 1. Sidebar */}
-      <Sidebar activeTab={activeTab} onSelectTab={setActiveTab} />
+      <Sidebar activeTab={activeTab} onSelectTab={setActiveTab} contract={contract} />
 
       {/* 2. Área de Conteúdo Principal */}
       <div className="flex-1 flex flex-col min-w-0">
@@ -194,6 +209,22 @@ export const DashboardPage = () => {
           {/* ================= TAB 1: VISÃO GERAL & KPIS ================= */}
           {activeTab === "overview" && (
             <div className="space-y-8">
+              {contract && !contract.signed && (
+                <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-4 flex items-center justify-between gap-4 flex-wrap">
+                  <p className="text-sm text-amber-200">
+                    {contract.required
+                      ? "Seu contrato ainda não foi assinado. Até lá, não é possível reservar leads nem enviar vendas."
+                      : "Seu contrato do programa ainda não foi assinado."}
+                  </p>
+                  <button
+                    onClick={() => setActiveTab("contract")}
+                    className="text-xs font-bold text-[#0B132B] bg-[#00F5D4] rounded-lg px-3 py-1.5"
+                  >
+                    Ver contrato
+                  </button>
+                </div>
+              )}
+
               {/* Primeiros passos do consultor (some quando ele oculta) */}
               <FirstStepsChecklist onNavigate={setActiveTab} />
 
@@ -537,6 +568,10 @@ export const DashboardPage = () => {
 
           {/* ================= TAB 5: CARDÁPIO DE SERVIÇOS ================= */}
           {activeTab === "pricing" && <ServiceCatalogTab />}
+
+          {/* ================= GUIA DE INTEGRAÇÃO E CONTRATO ================= */}
+          {activeTab === "guide" && <IntegrationGuideTab />}
+          {activeTab === "contract" && <ContractTab />}
 
           {/* ================= TAB 6: MATERIAIS DE APOIO ================= */}
           {activeTab === "materials" && (

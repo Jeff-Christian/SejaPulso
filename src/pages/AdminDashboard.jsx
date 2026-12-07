@@ -6,6 +6,7 @@ import { EditAffiliateModal } from "../components/EditAffiliateModal";
 import { ImportLeadsTab } from "../components/ImportLeadsTab";
 import { AdminLeadsTab } from "../components/AdminLeadsTab";
 import { AdminCommissionsTab } from "../components/AdminCommissionsTab";
+import { AdminContractCell } from "../components/AdminContractCell";
 import {
   ShieldCheck,
   Users,
@@ -296,6 +297,7 @@ export const AdminDashboard = () => {
                         <th className="py-3 px-4">Razão Social / CNPJ</th>
                         <th className="py-3 px-4">Responsável</th>
                         <th className="py-3 px-4">Tier Atual</th>
+                        <th className="py-3 px-4">Contrato</th>
                         <th className="py-3 px-4 text-right">Ações</th>
                       </tr>
                     </thead>
@@ -321,6 +323,9 @@ export const AdminDashboard = () => {
                             <span className="bg-[#00F5D4]/10 text-[#00F5D4] border border-[#00F5D4]/30 px-2.5 py-1 rounded-full text-[10px] font-bold font-mono">
                               {affiliate.tier?.name || "Tier 1"}
                             </span>
+                          </td>
+                          <td className="py-3.5 px-4 align-top">
+                            <AdminContractCell affiliate={affiliate} onChanged={fetchData} />
                           </td>
                           <td className="py-3.5 px-4 text-right space-x-2">
                             <button
